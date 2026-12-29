@@ -1,0 +1,7 @@
+region,month,revenue,orders
+East,2026-01,1200,12
+West,2026-01,980,10
+East,2026-02,1550,14
+West,2026-02,1120,11
+North,2026-02,880,8
+North,2026-01,750,7

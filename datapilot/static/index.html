@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataPilot · 数据分析</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/app.js"></script>
+</head>
+<body>
+<header><div class="wrap"><b><i>▥</i> DataPilot</b><span>数据分析工作台</span></div></header>
+<main class="wrap">
+<aside>
+<form id="job">
+<h2>新建分析</h2>
+<label for="file">数据文件</label>
+<input id="file" name="file" type="file" accept=".csv" required>
+<small>UTF-8 CSV · 最大 4 MiB</small>
+<label for="question">分析需求</label>
+<textarea id="question" name="question" maxlength="3000" required placeholder="例如，按地区汇总销售额，比较各地区的贡献并绘制柱状图。"></textarea>
+<small>列名、样本值、执行日志及纠错所需内容会发送给配置的模型。请先脱敏。</small>
+<button id="run">开始分析 →</button>
+</form>
+<section><h2>任务进度</h2><ol id="steps"></ol><p id="state" role="status">等待提交</p></section>
+</aside>
+<article>
+<section id="output" hidden>
+<h2>分析结论 <small>✓ 已独立复验</small></h2>
+<p id="summary"></p>
+<img id="chart" alt="分析图表">
+<h3 id="caption"></h3>
+<div class="scroll"><table id="table"></table></div>
+<details><summary>关键统计复算</summary><pre id="audit"></pre></details>
+<details><summary>查看 Python 源码</summary><pre id="code"></pre></details>
+<div id="links"></div>
+<small>复现包包含原始数据。使用电子表格打开 CSV 时请禁用公式执行。</small>
+</section>
+<section><h2>执行记录</h2>
+<div id="log"><div class="empty">上传一份表格，写下你想回答的问题。<br>这里将显示模型输出、工具调用与运行结果。</div></div>
+</section>
+</article>
+</main>
+</body></html>

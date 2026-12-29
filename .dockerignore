@@ -1,0 +1,5 @@
+**
+!datapilot/
+datapilot/**
+!datapilot/worker.py
+!datapilot/requirements-analysis.txt

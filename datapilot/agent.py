@@ -99,7 +99,7 @@ async def run_agent(directory, question, verifier, emit):
         entry = await manager.acreate_agent(config)
         await verifier.attach(entry.agent.backend)
         request = ChatRequest(messages="请分析工作区的 input.csv。用户需求如下\n" + question,
-                              thread_id=directory.parent.name, allowed_tools=TOOLS, recursion_limit=100)
+                              thread_id=directory.parent.name, allowed_tools=TOOLS)
         async with aclosing(manager.stream(entry.agent_id, request, protocol="langgraph")) as stream:
             async for chunk in stream:
                 events.accept(chunk)

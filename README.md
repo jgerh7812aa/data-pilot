@@ -32,6 +32,12 @@ python -m uvicorn datapilot.app:app --host 127.0.0.1 --port 8000 --workers 1
 5. checks.py 支持等值过滤后的 count、distinct、sum、mean、min、max、median。模型选择 1–8 个统计单元格，无法覆盖全部语义和图表正确性。不要使用随机时间戳或不稳定排序。
 6. GET /api/jobs/{id}/events 返回 SSE，支持 Last-Event-ID。事件为 status、progress、model、tool、result、error、done、failed。前端展示 Harness 原始任务状态。GET /api/jobs/{id}/files/{name} 仅允许下载已发布的文件。复现 ZIP 含原始数据、脚本、依赖、报告、图表、表格和核验记录。
 
+## 历史记录
+
+顶部“历史记录”可按问题、原文件名、任务 ID 和反馈摘要搜索，左侧展示最近四条分析。打开旧任务会回放已保存的事件，不会重新调用模型。任务运行期间刷新也能继续接收事件。服务重启后未完成的任务会显示为中断。
+
+GET /api/jobs 按提交时间倒序列出当前 DATAPILOT_DIR 下的分析。每个任务的 job.json 保存问题、文件名、提交时间、状态和反馈摘要，events.jsonl 保存执行反馈，result.json 保存成功结果。旧任务尽量从结果和日志恢复，无法补回从未保存的问题。升级时请沿用原数据目录，服务账户需有读写权限。所有能访问该服务的人均可浏览全部记录和下载已交付文件，请仅供单用户私有访问。
+
 ## 测试
 
 ```bash

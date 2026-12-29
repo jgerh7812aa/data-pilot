@@ -3,6 +3,82 @@ const tabs = [...document.querySelectorAll("nav button")];
 const labels = {model:"模型文本",tool:"工具调用",result:"执行结果",error:"异常反馈"};
 let selected, stream;
 let currentPane = "activity", outcome = "running";
+let records = [], requestNumber = 0;
+const statuses = {queued:"排队中",running:"执行中",done:"已完成",failed:"失败",interrupted:"已中断"};
+function describe(record) {
+  return new Date(record.created_at).toLocaleString("zh-CN",{hour12:false})+" · "+record.filename;
+}
+function fillList(node, items, emptyText) {
+  node.replaceChildren();
+  if (!items.length) node.textContent = emptyText;
+  for (const item of items) {
+    const link = document.createElement("a");
+    link.href = "#"+item.id;
+    link.className = "record";
+    link.dataset.status = item.status;
+    if (link.hash === location.hash) link.setAttribute("aria-current","page");
+    const question = document.createElement("strong");
+    question.textContent = item.question || "旧任务 · "+item.id.slice(0,8);
+    const meta = document.createElement("small");
+    meta.textContent = statuses[item.status]+" · "+describe(item);
+    link.append(question,meta);
+    if (item.feedback) {
+      const preview = document.createElement("span");
+      preview.textContent = item.feedback;
+      link.append(preview);
+    }
+    link.onclick = e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      $("archive").close();
+      if (location.hash !== link.hash) {
+        history.pushState(null,"",link.hash);
+        watch(item.id);
+      }
+      $("workspace").scrollIntoView({block:"start"});
+    };
+    node.append(link);
+  }
+}
+function searchHistory() {
+  const query = $("search").value.trim().toLowerCase();
+  const filtered = records.filter(r=>[r.question,r.filename,r.feedback,r.id]
+    .some(v=>v?.toLowerCase().includes(query)));
+  fillList($("matches"),filtered,query ? "没有匹配的分析记录":"暂无历史记录");
+}
+function showHistory() {
+  fillList($("recent"),records.slice(0,4),"提交分析后，问题与反馈会保存在这里。");
+  if ($("archive").open) searchHistory();
+  const item = records.find(r=>"#"+r.id===location.hash);
+  $("requestCard").hidden = !item;
+  if (item) {
+    $("origin").textContent = "你的问题 · "+describe(item);
+    $("asked").textContent = item.question || "旧任务未保存问题原文";
+  }
+}
+async function loadHistory() {
+  const number = ++requestNumber;
+  try {
+    const response = await fetch("/api/jobs",{cache:"no-store"});
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (number !== requestNumber) return;
+    records = data;
+    showHistory();
+  } catch {
+    if (number !== requestNumber) return;
+    $("recent").textContent = $("matches").textContent = "读取失败，请重新打开历史记录。";
+  }
+}
+$("openHistory").onclick = $("allHistory").onclick = () => {
+  $("search").value = "";
+  $("archive").showModal();
+  $("search").focus();
+  searchHistory();
+  loadHistory();
+};
+$("closeHistory").onclick = () => $("archive").close();
+$("search").oninput = searchHistory;
 function pane(id) {
   currentPane = id;
   const empty = id !== "activity" && outcome !== "done";
@@ -124,10 +200,12 @@ async function render(key,data) {
     if (!response.ok) throw Error();
     const source = await response.text();
     if (location.hash === "#"+key) $("code").textContent = source;
-  } catch { $("code").textContent = "请下载源码查看"; }
+  } catch { if (location.hash === "#"+key) $("code").textContent = "请下载源码查看"; }
 }
 function watch(key) {
   stream?.close();
+  showHistory();
+  loadHistory();
   $("run").disabled = true;
   $("welcome").hidden = $("plan").hidden = true;
   $("workspace").hidden = false;
@@ -142,6 +220,7 @@ function watch(key) {
   const es = stream = new EventSource("/api/jobs/"+key+"/events");
   function end(ok,text) {
     es.close();
+    loadHistory();
     $("run").disabled=false;
     $("badge").textContent = ok ? "✓ 复验通过":"未交付";
     $("state").className = ok ? "":"failed";
@@ -153,10 +232,11 @@ function watch(key) {
     }
   }
   es.onmessage = e => {
+    if (stream !== es) return;
     const {kind,value} = JSON.parse(e.data);
-    if (kind==="progress") progress(value);
+    if (kind==="progress" && Array.isArray(value)) progress(value);
     else if (kind==="status") $("state").textContent = value;
-    else if (kind==="done") {end(true,value.question); render(key,value);}
+    else if (kind==="done") {end(true,"分析完成，以下为当时保存的结果。"); render(key,value);}
     else if (kind==="failed") end(false,value);
     else if (labels[kind]) {
       if (kind==="tool") $("state").textContent = "正在调用 "+value.name;
@@ -165,6 +245,7 @@ function watch(key) {
     }
   };
   es.onerror = () => {
+    if (stream !== es) return;
     if (es.readyState===EventSource.CLOSED) end(false,"任务不存在或连接已关闭");
     else $("state").textContent = "连接中断，正在恢复…";
   };
@@ -184,9 +265,22 @@ $("job").onsubmit = async e => {
     const response = await fetch("/api/jobs",{method:"POST",body:form});
     const result = await response.json();
     if (!response.ok) throw Error(result.detail || "提交失败");
-    history.replaceState(null,"","#"+result.id);
+    history.pushState(null,"","#"+result.id);
     watch(result.id);
     $("workspace").scrollIntoView({behavior:"smooth",block:"nearest"});
   } catch (err) { $("warning").textContent=err.message; $("run").disabled=false; }
 };
-if (/^#[a-f0-9]{32}$/.test(location.hash)) watch(location.hash.slice(1));
+function restore() {
+  if (/^#[a-f0-9]{32}$/.test(location.hash)) {
+    watch(location.hash.slice(1));
+  } else {
+    stream?.close();
+    stream = null;
+    $("workspace").hidden = $("plan").hidden = true;
+    $("welcome").hidden = false;
+    $("run").disabled = false;
+    loadHistory();
+  }
+}
+window.addEventListener("hashchange",restore);
+restore();

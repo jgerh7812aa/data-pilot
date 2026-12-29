@@ -8,8 +8,14 @@
 <header><div class="wrap bar">
 <a href="/" class="brand"><svg viewBox="0 0 40 40" width="36" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6046e6"/><path d="M8 21 31 8 21 32l-3-11z" fill="white"/><path d="m18 21 13-13-10 17" fill="#b6aaff"/></svg>DataPilot</a>
 <span class="crumb">分析工作台</span><div class="spacer"></div><span class="engine">Nexus Harness</span>
+<button class="link" id="openHistory">历史记录</button>
 <button class="plain" id="new">＋ 新建分析</button>
 </div></header>
+<dialog id="archive" aria-labelledby="archiveTitle">
+<div class="line"><h2 id="archiveTitle">分析历史</h2><button id="closeHistory" class="plain">关闭</button></div>
+<input id="search" type="search" placeholder="搜索问题、文件名或反馈摘要" aria-label="搜索分析历史">
+<div id="matches"></div>
+</dialog>
 <main class="wrap">
 <aside>
 <form id="job" class="card">
@@ -29,6 +35,10 @@
 <section class="card" id="plan" hidden>
 <div class="line"><h2>任务清单</h2><small id="ratio"></small></div>
 <progress id="meter" max="1" value="0"></progress><ol id="todos"></ol>
+</section>
+<section class="card">
+<div class="line"><h2>最近分析</h2><button class="link" id="allHistory">查看全部 →</button></div>
+<div id="recent">正在读取…</div>
 </section>
 </aside>
 <article>
@@ -53,6 +63,7 @@
 </section>
 <section class="card" id="workspace" hidden>
 <div class="line"><h2 id="title">分析任务</h2><span id="badge" class="tag">准备中</span></div>
+<div id="requestCard" hidden><small id="origin"></small><p id="asked"></p></div>
 <p id="state" role="status"></p>
 <nav aria-label="任务详情"><button data-pane="activity">执行过程</button><button data-pane="report">分析报告</button><button data-pane="files">交付文件</button></nav>
 <div id="pending" hidden>

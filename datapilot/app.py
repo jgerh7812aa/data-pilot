@@ -4,12 +4,13 @@ import json
 import logging
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .checks import table
@@ -30,15 +31,75 @@ def directory(key):
         raise HTTPException(404, "任务不存在")
     return ROOT / key
 
-async def process(key, question):
+def save_record(root, record):
+    tmp = root / "job.tmp"
+    tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(root / "job.json")
+
+def read_record(root, active):
+    path = root / "job.json"
+    if path.is_file():
+        record = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        # Older tasks only recorded their question on successful delivery.
+        record = dict(id=root.name, filename="input.csv", question=None, status="interrupted",
+                      created_at=datetime.fromtimestamp((root/"input.csv").stat().st_mtime, timezone.utc).isoformat())
+    if record["status"] in ("queued", "running", "interrupted") and root.name not in active:
+        record["status"] = "interrupted"
+        result = root / "result.json"
+        if result.is_file():
+            data = json.loads(result.read_text(encoding="utf-8"))
+            record.update(status="done", question=data.get("question") or record["question"],
+                          feedback=data.get("summary", "")[:180])
+        else:
+            # Only the last event is needed for a legacy failure.
+            with (root / "events.jsonl").open("rb") as log:
+                size = log.seek(0, 2)
+                log.seek(max(0, size - 16384))
+                tail = log.read().splitlines()
+            if tail:
+                try:
+                    event = json.loads(tail[-1])
+                except ValueError:
+                    event = {}
+                if event.get("kind") == "failed":
+                    record.update(status="failed", feedback=str(event["value"])[:180])
+    return record
+
+def list_records(active):
+    records = []
+    for root in ROOT.glob("*"):
+        if not re.fullmatch("[0-9a-f]{32}", root.name) or not (root/"events.jsonl").is_file():
+            continue
+        try:
+            records.append(read_record(root, active))
+        except (OSError, ValueError, KeyError, TypeError):
+            logger.warning("无法读取任务历史 %s", root.name, exc_info=True)
+    return sorted(records, key=lambda r: r["created_at"], reverse=True)
+
+@app.get("/api/jobs")
+async def history():
+    return JSONResponse(await asyncio.to_thread(list_records, set(tasks)),
+                        headers={"Cache-Control":"private, no-store"})
+
+async def process(key, record):
     root = directory(key)
+    question = record["question"]
     with (root / "events.jsonl").open("a", encoding="utf-8") as log:
         def emit(kind, value):
             log.write(json.dumps(dict(kind=kind, value=value), ensure_ascii=True) + "\n")
             log.flush()
+            if kind in ("done", "failed"):
+                record.update(status=kind, feedback=(value["summary"] if kind=="done" else value)[:180])
+                try:
+                    save_record(root, record)
+                except OSError:
+                    logger.exception("历史摘要更新失败 %s", key)
         try:
             emit("status", "等待执行")
             async with slots, asyncio.timeout(600):
+                record["status"] = "running"
+                save_record(root, record)
                 result = await analyze(root, question, emit)
                 tmp = root / "result.tmp"
                 tmp.write_text(json.dumps(result), encoding="utf-8")
@@ -78,7 +139,11 @@ async def submit(file: UploadFile = File(...), question: str = Form(...)):
     root.mkdir(mode=0o700, parents=True)
     (root / "input.csv").write_bytes(data)
     (root / "events.jsonl").touch()
-    tasks[key] = asyncio.create_task(process(key, question))
+    record = dict(id=key, question=question, status="queued",
+                  filename=file.filename.replace("\\", "/").split("/")[-1],
+                  created_at=datetime.now(timezone.utc).isoformat())
+    save_record(root, record)
+    tasks[key] = asyncio.create_task(process(key, record))
     tasks[key].add_done_callback(lambda _: tasks.pop(key, None))
     return {"id": key}
 
@@ -93,7 +158,7 @@ async def events(key: str, request: Request):
             i = idle = 0
             while True:
                 line = log.readline()
-                if line:
+                if line and line.endswith("\n"):
                     i += 1
                     if i > offset:
                         yield f"id: {i}\ndata: {line.strip()}\n\n"
@@ -101,6 +166,10 @@ async def events(key: str, request: Request):
                         return
                     continue
                 if key not in tasks:
+                    if (root / "result.json").is_file():
+                        result = json.loads((root / "result.json").read_text(encoding="utf-8"))
+                        yield f"id: {i+1}\ndata: {json.dumps(dict(kind='done',value=result))}\n\n"
+                        return
                     yield 'data: {"kind":"failed","value":"服务已重启，任务中断，请重新提交"}\n\n'
                     return
                 idle += 1

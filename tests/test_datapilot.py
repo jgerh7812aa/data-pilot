@@ -152,6 +152,33 @@ def test_early_stop(client,monkeypatch):
     assert events[-1]["kind"]=="failed" and Manager.closed
     assert client.get(url+"/files/analysis.py").status_code==404
 
+def test_history_and_replay(client,monkeypatch):
+    assert client.get("/api/jobs").json() == []
+    first, events = submit(client)
+    monkeypatch.setattr(Manager,"early",True)
+    second, failed = submit(client)
+    records = client.get("/api/jobs").json()
+    assert [r["id"] for r in records] == [second.split("/")[-1],first.split("/")[-1]]
+    assert all(r["question"]=="汇总金额" and r["filename"]=="data.csv" for r in records)
+    assert records[0]["status"]=="failed" and records[0]["feedback"]==failed[-1]["value"]
+    assert records[1]["status"]=="done" and records[1]["feedback"]=="East 25"
+    replay = client.get(first+"/events").text.splitlines()
+    assert [json.loads(s[6:]) for s in replay if s.startswith("data: ")] == events
+
+def test_legacy_and_interrupted_history(client,tmp_path):
+    url,_ = submit(client)
+    task = tmp_path/url.split("/")[-1]
+    (task/"job.json").unlink()
+    old = client.get("/api/jobs").json()[0]
+    assert old["question"]=="汇总金额" and old["status"]=="done"
+    interrupted = tmp_path/("a"*32)
+    interrupted.mkdir()
+    web.save_record(interrupted,dict(id=interrupted.name,question="未完成的问题",
+                    created_at="2001-01-01T00:00:00+00:00",status="running",filename="data.csv"))
+    (interrupted/"events.jsonl").write_bytes(b'{"kind":"model","value":"partial')
+    assert client.get("/api/jobs").json()[-1]["status"]=="interrupted"
+    assert "任务中断" in client.get("/api/jobs/"+interrupted.name+"/events").text
+
 @pytest.mark.parametrize("bad",["missing","invalid_png","unstable"])
 def test_replay_rejected(monkeypatch,bad):
     monkeypatch.setattr(verification,"DockerSandbox",Box)

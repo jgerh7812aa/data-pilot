@@ -40,7 +40,7 @@ class Verifier:
         self.emit = emit
         self.lock = asyncio.Lock()
         self.accepted = None
-        self.options = dict(image=os.getenv("DATAPILOT_IMAGE","datapilot-python:2"),
+        self.options = dict(image=os.getenv("DATAPILOT_IMAGE","python:3.12-slim"),
                             workspace_path="/workspace", allow_network=False, memory="768m",
                             cpus=1.0, pids_limit=64, command_timeout=60,
                             max_output_bytes=131072, auto_remove=True,

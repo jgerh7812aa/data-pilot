@@ -10,8 +10,8 @@
 python3.12 -m venv .venv-dp
 source .venv-dp/bin/activate
 python -m pip install -U pip
-python -m pip install -e ".[test]"
-docker build -t datapilot-python:2 .
+python -m pip install -e ".[test]" 
+docker build -t datapilot:v1 .
 cp -n .env.example .env
 ```
 

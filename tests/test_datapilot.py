@@ -118,6 +118,19 @@ def submit(client):
     lines = client.get(url+"/events").text.splitlines()
     return url,[json.loads(line[6:]) for line in lines if line.startswith("data: ")]
 
+def test_replay_metadata_for_delivery(monkeypatch):
+    monkeypatch.setattr(verification, "DockerSandbox", Box)
+    verifier = verification.Verifier(DATA, lambda *args: None)
+    verifier.box = Box()
+    verifier.box.files.update(sample())
+    code, outputs, info = verifier.replay([METRIC])
+    assert code == SCRIPT
+    assert outputs["result.csv"] == b"total\n25\n"
+    assert isinstance(info, dict)
+    assert info["audit"][0]["actual"] == 25
+    assert info["summary"] == "East 25"
+    json.dumps(info)
+
 def test_workbench(client):
     assert client.get("/").status_code == 200
     assert b"region" in client.get("/static/example.csv").content

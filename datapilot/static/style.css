@@ -67,6 +67,9 @@ li.in_progress:before{content:"◉"}
 nav{gap:26px;border-bottom:1px solid var(--border);margin:14px 0 20px}
 nav button{padding:10px 0;border-bottom:2px solid transparent}
 nav .selected{border-color:var(--accent);color:var(--accent)}
+#pending{padding:44px 18px;text-align:center;background:#f7f8fc;border-radius:12px}
+#pending strong{font-size:16px}
+#pending p{color:var(--muted);margin:8px 0 16px}
 #log,.scroll,pre{overflow:auto;max-height:460px}
 #log{height:460px;margin-top:10px}
 #log>div{border-bottom:1px solid var(--border);padding:12px 0}

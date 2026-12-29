@@ -54,7 +54,12 @@
 <section class="card" id="workspace" hidden>
 <div class="line"><h2 id="title">分析任务</h2><span id="badge" class="tag">准备中</span></div>
 <p id="state" role="status"></p>
-<nav><button data-pane="activity">执行过程</button><button data-pane="report" disabled>分析报告</button><button data-pane="files" disabled>交付文件</button></nav>
+<nav aria-label="任务详情"><button data-pane="activity">执行过程</button><button data-pane="report">分析报告</button><button data-pane="files">交付文件</button></nav>
+<div id="pending" hidden>
+  <strong id="pendingTitle"></strong>
+  <p id="pendingMessage"></p>
+  <button type="button" class="link" id="showActivity">查看执行过程 →</button>
+</div>
 <div id="activity"><div class="filters"><select id="filter" aria-label="筛选执行记录"><option value="">全部事件</option><option value="model">模型文本</option><option value="tool">工具调用</option><option value="result">执行结果</option><option value="error">异常反馈</option></select><button class="link" id="bottom">定位最新 ↓</button></div><div id="log"></div></div>
 <div id="report" hidden><p id="summary"></p><img id="chart" alt="已复验的分析图表"><h3 id="caption"></h3><div class="scroll"><table id="table"></table></div><details><summary>关键统计复算</summary><pre id="audit"></pre></details></div>
 <div id="files" hidden><div id="links"></div><p class="hint">复现包包含原始数据。请审阅脚本后在隔离环境执行，打开 CSV 时请禁用公式。</p><h3>analysis.py</h3><pre id="code"></pre></div>

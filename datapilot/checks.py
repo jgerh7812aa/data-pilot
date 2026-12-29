@@ -50,7 +50,8 @@ def compute(header, rows, check):
     return {"sum": math.fsum, "mean": statistics.fmean, "min": min, "max": max,
             "median": statistics.median}[check["op"]](nums)
 
-def inspect_output(files, source, checks):
+def inspect_output(files, source, checks) -> dict:
+    """Validate the supplied artifacts and return only the report metadata."""
     for name in ("result.csv", "chart.png", "report.json"):
         if not files.get(name):
             raise ValueError(f"缺失或过大: {name}")
@@ -78,5 +79,5 @@ def inspect_output(files, source, checks):
         if actual is None or not math.isclose(actual, expected, rel_tol=1e-7, abs_tol=1e-8):
             raise ValueError(f"{key}[{index}] 得到 {actual}，独立复算应为 {expected}")
         audit.append(dict(check=check, expected=expected, actual=actual))
-    return files, dict(summary=report["summary"], columns=header, rows=len(rows),
-                       preview=[[v[:256] for v in r] for r in rows[:20]], audit=audit)
+    return dict(summary=report["summary"], columns=header, rows=len(rows),
+                preview=[[v[:256] for v in r] for r in rows[:20]], audit=audit)

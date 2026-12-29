@@ -2,13 +2,29 @@ const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll("nav button")];
 const labels = {model:"模型文本",tool:"工具调用",result:"执行结果",error:"异常反馈"};
 let selected, stream;
+let currentPane = "activity", outcome = "running";
 function pane(id) {
+  currentPane = id;
+  const empty = id !== "activity" && outcome !== "done";
   for (const tab of tabs) {
     const active = tab.dataset.pane === id;
     tab.classList.toggle("selected",active);
-    $(tab.dataset.pane).hidden = !active;
+    tab.setAttribute("aria-pressed", String(active));
+    $(tab.dataset.pane).hidden = !active || empty;
+  }
+  $("pending").hidden = !empty;
+  if (empty) {
+    const report = id === "report";
+    const failed = outcome === "failed";
+    $("pendingTitle").textContent = failed
+      ? (report ? "暂无可查看的报告" : "暂无可下载的文件")
+      : (report ? "等待分析报告" : "等待交付文件");
+    $("pendingMessage").textContent = failed
+      ? "本次任务未能交付结果。请查看执行记录，排查异常后重新提交。"
+      : (report ? "复验通过后，这里会显示分析结论、图表和结果表。" : "复验通过后，这里可以预览源码、下载文件和复现包。");
   }
 }
+$("showActivity").onclick = () => pane("activity");
 tabs.forEach(tab => tab.onclick = () => pane(tab.dataset.pane));
 $("new").onclick = () => {
   stream?.close();
@@ -100,8 +116,8 @@ async function render(key,data) {
     a.textContent = name==="reproduce.zip" ? "下载完整复现包 · ZIP" : name;
     $("links").append(a);
   }
-  tabs.forEach(t=>t.disabled=false);
-  pane("report");
+  outcome = "done";
+  pane(currentPane === "files" ? "files" : "report");
   $("code").textContent = "正在读取源码…";
   try {
     const response = await fetch(base+"analysis.py");
@@ -121,7 +137,7 @@ function watch(key) {
   $("title").textContent = "分析任务 · "+key.slice(0,8);
   $("log").replaceChildren();
   $("filter").value = "";
-  tabs.forEach(t=>t.disabled=t.dataset.pane!=="activity");
+  outcome = "running";
   pane("activity");
   const es = stream = new EventSource("/api/jobs/"+key+"/events");
   function end(ok,text) {
@@ -130,7 +146,11 @@ function watch(key) {
     $("badge").textContent = ok ? "✓ 复验通过":"未交付";
     $("state").className = ok ? "":"failed";
     $("state").textContent = text;
-    if (!ok) log("error",text);
+    if (!ok) {
+      outcome = "failed";
+      log("error",text);
+      pane(currentPane);
+    }
   }
   es.onmessage = e => {
     const {kind,value} = JSON.parse(e.data);

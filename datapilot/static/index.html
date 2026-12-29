@@ -1,43 +1,63 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DataPilot · 数据分析</title>
-<link rel="stylesheet" href="/static/style.css">
-<script defer src="/static/app.js"></script>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataPilot · 分析工作台</title>
+<link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script>
 </head>
 <body>
-<header><div class="wrap"><b><i>▥</i> DataPilot</b><span>数据分析工作台</span></div></header>
+<header><div class="wrap bar">
+<a href="/" class="brand"><svg viewBox="0 0 40 40" width="36" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6046e6"/><path d="M8 21 31 8 21 32l-3-11z" fill="white"/><path d="m18 21 13-13-10 17" fill="#b6aaff"/></svg>DataPilot</a>
+<span class="crumb">分析工作台</span><div class="spacer"></div><span class="engine">Nexus Harness</span>
+<button class="plain" id="new">＋ 新建分析</button>
+</div></header>
 <main class="wrap">
 <aside>
-<form id="job">
-<h2>新建分析</h2>
-<label for="file">数据文件</label>
-<input id="file" name="file" type="file" accept=".csv" required>
-<small>UTF-8 CSV · 最大 4 MiB</small>
-<label for="question">分析需求</label>
-<textarea id="question" name="question" maxlength="3000" required placeholder="例如，按地区汇总销售额，比较各地区的贡献并绘制柱状图。"></textarea>
-<small>列名、样本值、执行日志及纠错所需内容会发送给配置的模型。请先脱敏。</small>
-<button id="run">开始分析 →</button>
+<form id="job" class="card">
+<h2>配置分析</h2>
+<div class="line"><label for="file">数据文件</label><button class="link" type="button" id="sample">载入示例</button></div>
+<label id="drop" for="file">
+<svg viewBox="0 0 24 24" width="26" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+<strong id="filename">拖拽文件或点击上传</strong><small id="size">UTF-8 CSV · 最大 4 MiB</small>
+<input id="file" type="file" accept=".csv">
+</label>
+<div class="line"><label for="question">分析需求</label><small id="count">0 / 3000</small></div>
+<textarea id="question" required maxlength="3000" placeholder="你想从数据中了解什么？&#10;例如，比较各地区销售额，标出贡献最高的地区并绘图。"></textarea>
+<small class="hint">样本、工具结果和日志可能发送至所配置的模型，请先脱敏。</small>
+<button class="primary" id="run">开始分析 <span>↗</span></button>
+<div role="alert" id="warning"></div>
 </form>
-<section><h2>任务进度</h2><ol id="steps"></ol><p id="state" role="status">等待提交</p></section>
+<section class="card" id="plan" hidden>
+<div class="line"><h2>任务清单</h2><small id="ratio"></small></div>
+<progress id="meter" max="1" value="0"></progress><ol id="todos"></ol>
+</section>
 </aside>
 <article>
-<section id="output" hidden>
-<h2>分析结论 <small>✓ 已独立复验</small></h2>
-<p id="summary"></p>
-<img id="chart" alt="分析图表">
-<h3 id="caption"></h3>
-<div class="scroll"><table id="table"></table></div>
-<details><summary>关键统计复算</summary><pre id="audit"></pre></details>
-<details><summary>查看 Python 源码</summary><pre id="code"></pre></details>
-<div id="links"></div>
-<small>复现包包含原始数据。使用电子表格打开 CSV 时请禁用公式执行。</small>
+<section class="card" id="welcome">
+<div class="hero">
+<div class="eyebrow">DATAPILOT &nbsp; / &nbsp; WORKSPACE</div>
+<h1>从一张表格开始</h1>
+<p>提出问题，查看分析过程，带走可复现的结果。</p>
+<svg viewBox="0 0 260 160" aria-hidden="true"><g fill="none" stroke="white" opacity=".22"><circle cx="178" cy="80" r="107"/><circle cx="178" cy="80" r="84"/><circle cx="178" cy="80" r="60"/></g><g transform="translate(56 40) rotate(-12 76 45)"><rect width="152" height="92" rx="15" fill="#fff" fill-opacity=".18" stroke="#d8d3ff"/><path d="M16 70 52 42 80 55 131 18" fill="none" stroke="#a2f3dc" stroke-width="4" stroke-linejoin="round"/><g fill="white"><circle cx="52" cy="42" r="5"/><circle cx="80" cy="55" r="5"/><circle cx="131" cy="18" r="5"/></g></g></svg>
+</div>
+<div class="demo">
+<div class="line"><h2>地区销售概览</h2><span class="tag">示例数据 · 非运行结果</span></div>
+<small>example.csv &nbsp; / &nbsp; 2026 年 1–2 月</small>
+<div class="metrics"><div>销售总额<b>6,480</b></div><div>订单总数<b>62</b></div><div>最高地区占比<b>42.4%</b></div></div>
+<div class="plot">
+<div>East <i><em style="width:100%"></em></i><b>2,750</b></div>
+<div>West <i><em style="width:76.36%"></em></i><b>2,100</b></div>
+<div>North <i><em style="width:59.27%"></em></i><b>1,630</b></div>
+</div>
+<button type="button" class="link" id="try">用这份数据开始分析 →</button>
+</div>
 </section>
-<section><h2>执行记录</h2>
-<div id="log"><div class="empty">上传一份表格，写下你想回答的问题。<br>这里将显示模型输出、工具调用与运行结果。</div></div>
+<section class="card" id="workspace" hidden>
+<div class="line"><h2 id="title">分析任务</h2><span id="badge" class="tag">准备中</span></div>
+<p id="state" role="status"></p>
+<nav><button data-pane="activity">执行过程</button><button data-pane="report" disabled>分析报告</button><button data-pane="files" disabled>交付文件</button></nav>
+<div id="activity"><div class="filters"><select id="filter" aria-label="筛选执行记录"><option value="">全部事件</option><option value="model">模型文本</option><option value="tool">工具调用</option><option value="result">执行结果</option><option value="error">异常反馈</option></select><button class="link" id="bottom">定位最新 ↓</button></div><div id="log"></div></div>
+<div id="report" hidden><p id="summary"></p><img id="chart" alt="已复验的分析图表"><h3 id="caption"></h3><div class="scroll"><table id="table"></table></div><details><summary>关键统计复算</summary><pre id="audit"></pre></details></div>
+<div id="files" hidden><div id="links"></div><p class="hint">复现包包含原始数据。请审阅脚本后在隔离环境执行，打开 CSV 时请禁用公式。</p><h3>analysis.py</h3><pre id="code"></pre></div>
 </section>
 </article>
-</main>
-</body></html>
+</main></body></html>

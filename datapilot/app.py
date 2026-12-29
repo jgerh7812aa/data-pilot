@@ -13,8 +13,8 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .checks import table
+from .agent import AnalysisError
 from .pipeline import analyze
-from .sandbox import InfrastructureError
 
 load_dotenv(Path.cwd() / ".env")
 ROOT = Path(os.getenv("DATAPILOT_DIR", ".data")).resolve()
@@ -46,10 +46,9 @@ async def process(key, question):
                 emit("done", result)
         except TimeoutError:
             emit("failed", "任务超过 10 分钟")
-        except RuntimeError as exc:
+        except AnalysisError as exc:
             logger.exception("任务失败 %s", key)
-            emit("failed", str(exc)[:800] if isinstance(exc, InfrastructureError)
-                 or str(exc).startswith(("请在 .env", "未能", "已达到", "模型流")) else "运行失败，请查看服务日志")
+            emit("failed", str(exc)[:800])
         except Exception:
             logger.exception("任务异常 %s", key)
             emit("failed", "任务异常，请检查模型连接、依赖及服务日志")

@@ -1,4 +1,3 @@
-import base64
 import csv
 import io
 import json
@@ -36,37 +35,6 @@ def number(value):
         pass
     return None
 
-def profile(header, rows):
-    columns = []
-    for idx, name in enumerate(header):
-        values = (r[idx] for r in rows)
-        present = [v for v in values if v.strip()]
-        columns.append(dict(name=name, missing=len(rows)-len(present),
-                            numeric=sum(number(v) is not None for v in present),
-                            distinct=len(set(present)), sample=[v[:60] for v in present[:2]]))
-    return dict(rows=len(rows), columns=columns)
-
-def validate_plan(plan, header):
-    steps = plan.get("steps")
-    if not isinstance(steps, list) or len(steps) != 3 or not all(
-        isinstance(s, str) and 0 < len(s.strip()) <= 180 for s in steps
-    ):
-        raise ValueError("需要三条具体计划")
-    checks = plan.get("checks")
-    if not isinstance(checks, list) or not 1 <= len(checks) <= 8:
-        raise ValueError("请提供 1–8 条关键统计校验")
-    for check in checks:
-        if (not isinstance(check, dict) or check.get("column") not in header
-                or check.get("op") not in ("sum", "mean", "min", "max", "median", "count", "distinct")
-                or not isinstance(check.get("result_column"), str)
-                or type(check.get("row")) is not int or check["row"] < 0):
-            raise ValueError("校验项字段错误")
-        where = check.get("where", {})
-        if not isinstance(where, dict) or any(
-            k not in header or not isinstance(v, str) for k, v in where.items()
-        ):
-            raise ValueError("分组条件需要原始列名及字符串值")
-    return dict(steps=steps, checks=checks)
 
 def compute(header, rows, check):
     conditions = [(header.index(k), v) for k, v in check.get("where", {}).items()]
@@ -82,13 +50,10 @@ def compute(header, rows, check):
     return {"sum": math.fsum, "mean": statistics.fmean, "min": min, "max": max,
             "median": statistics.median}[check["op"]](nums)
 
-def inspect_output(result, source, plan):
-    files = {}
+def inspect_output(files, source, checks):
     for name in ("result.csv", "chart.png", "report.json"):
-        encoded = result["files"].get(name)
-        if not isinstance(encoded, str) or not encoded:
+        if not files.get(name):
             raise ValueError(f"缺失或过大: {name}")
-        files[name] = base64.b64decode(encoded, validate=True)
         if len(files[name]) > 4 << 20:
             raise ValueError(f"{name} 超过 4 MiB")
     with Image.open(io.BytesIO(files["chart.png"]), formats=["PNG"]) as im:
@@ -104,7 +69,7 @@ def inspect_output(result, source, plan):
             or not 1 <= len(report["summary"].strip()) <= 5000):
         raise ValueError("report.json 需要原始行数 input_rows 和非空字符串 summary")
     audit = []
-    for check in plan["checks"]:
+    for check in checks:
         key, index = check["result_column"], check["row"]
         if key not in header or index >= len(rows):
             raise ValueError(f"缺少验收单元格 {key}[{index}]")
